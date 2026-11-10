@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 from collections import defaultdict
 from dataclasses import asdict
 from pathlib import Path
@@ -104,25 +105,21 @@ def generate_strategies(model: TacticGenerator, data: DataLoader) -> list[tuple[
     return strats
 
 
-# Cache by: (benchmark, strategy, timeout), values: (status, runtime)
-# strategy=None means raw z3, no tactic override.
-def run_solver_on_benchmarks(benchmarks: list[tuple[Path, str | None]], z3path: Path | str, timeout=10.0, cache: Path = Path("data/benchmark_cache")) -> list[Benchmark]:
-    cache.mkdir(exist_ok=True)
-    cache_file = cache / "results.jsonl"
+def run_solver_on_benchmarks(benchmarks: list[tuple[Path, str | None]], z3path: Path | str, timeout=10.0, cache: Path = Path(".cache.db")) -> list[Benchmark]:
+    """
+        Cache by: (benchmark, strategy, timeout), values: (status, runtime)
+        strategy=None means raw z3, no tactic override.
+    """
+    with sqlite3.connect(cache, timeout=30) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, status TEXT, runtime REAL)")
+        conn.execute("PRAGMA journal_mode=WAL")
 
-    store: dict = {}
-    if cache_file.exists():
-        for line in cache_file.read_text().splitlines():
-            if line:
-                entry = json.loads(line)
-                store[entry["key"]] = {"status": entry["status"], "runtime": entry["runtime"]}
-
-    results = []
-    with cache_file.open("a") as f:
+        results = []
         for idx, (bench_path, strategy) in enumerate(tqdm(benchmarks, desc="Testing")):
             key = f"{bench_path}|{strategy}|{timeout}"
-            if key in store:
-                status, runtime = store[key]["status"], store[key]["runtime"]
+            row = conn.execute("SELECT status, runtime FROM cache WHERE key = ?", (key,)).fetchone()
+            if row:
+                status, runtime = row
             else:
                 _, status, runtime, _ = SolverRunner(
                     z3path,
@@ -131,9 +128,8 @@ def run_solver_on_benchmarks(benchmarks: list[tuple[Path, str | None]], z3path: 
                     run_id=idx,
                     z3_strategy=strategy
                 ).execute()
-                store[key] = {"status": status, "runtime": runtime}
-                f.write(json.dumps({"key": key, "status": status, "runtime": runtime}) + "\n")
-                f.flush()
+                conn.execute("INSERT OR IGNORE INTO cache VALUES (?, ?, ?)", (key, status, runtime))
+                conn.commit()
             results.append(Benchmark(strategy or "", bench_path, Status[status], float(runtime), status in ("sat", "unsat")))
     return results
 

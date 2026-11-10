@@ -1,6 +1,7 @@
-import hashlib
+import io
 import logging
 import os
+import sqlite3
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -35,11 +36,13 @@ class GINEmbedder:
     def __init__(self, gin_model: str = "matched", cache_dir: Path = Path("data/embedding_cache"), batch_size: int = 128):
         self.gin_model = gin_model
         self.batch_size = batch_size
-        self._cache_dir = cache_dir / gin_model
-        self._embeddings: dict[Path, torch.Tensor | None] = {}
+        self._db_path = Path(cache_dir) / f"{gin_model}.db"
+        self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(str(self._db_path), timeout=30) as conn:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("CREATE TABLE IF NOT EXISTS embeddings (path TEXT PRIMARY KEY, embedding BLOB)")
         self._selectors: dict[str, GraphSelector] = {}
         self._available_logics = {d.name for d in GIN_MODELS_ROOT.iterdir() if d.is_dir()}
-        self._load_cache()
 
     def _resolve_logic(self, path: Path) -> str:
         if self.gin_model != "matched":
@@ -54,22 +57,6 @@ class GINEmbedder:
             log.info(f"Loaded GIN model for {logic} ({model_dir})")
         return self._selectors[logic]
 
-    def _entry_path(self, path: Path) -> Path:
-        key = hashlib.sha256(str(path).encode()).hexdigest()
-        return self._cache_dir / f"{key}.pt"
-
-    def _load_cache(self):
-        if not self._cache_dir.exists():
-            return
-        for f in self._cache_dir.glob("*.pt"):
-            entry = torch.load(f, weights_only=False)
-            for path_str, emb in entry.items():
-                self._embeddings[Path(path_str)] = emb
-
-    def _save_entry(self, path: Path, emb: torch.Tensor | None):
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
-        torch.save({str(path): emb}, self._entry_path(path))
-
     def _batched_forward(self, data_items: list, selector: GraphSelector) -> list[torch.Tensor]:
         batch = Batch.from_data_list(data_items).to(selector.device)
         with torch.no_grad():
@@ -79,9 +66,19 @@ class GINEmbedder:
         normalized = (embs / norms).astype(np.float32)
         return [torch.from_numpy(row) for row in normalized]
 
-    def _embed_group(self, paths: list[Path], graphs: dict[Path, dict | None], selector: GraphSelector):
+    def _embed_group(self, paths: list[Path], graphs: dict[Path, dict | None], selector: GraphSelector, conn: sqlite3.Connection, out: dict[Path, torch.Tensor | None]):
         pending_paths: list[Path] = []
         pending_data = []
+
+        def flush():
+            for pp, emb in zip(pending_paths, self._batched_forward(pending_data, selector)):
+                buf = io.BytesIO()
+                torch.save(emb, buf)
+                conn.execute("INSERT OR IGNORE INTO embeddings VALUES (?, ?)", (str(pp), buf.getvalue()))
+                out[pp] = emb
+            conn.commit()
+            pending_paths.clear()
+            pending_data.clear()
 
         for p in paths:
             data = graph_dict_to_gin_data(graphs[p], selector.vocabulary) if graphs[p] is not None else None
@@ -89,39 +86,44 @@ class GINEmbedder:
                 pending_paths.append(p)
                 pending_data.append(data)
                 if len(pending_data) >= self.batch_size:
-                    for pp, emb in zip(pending_paths, self._batched_forward(pending_data, selector)):
-                        self._embeddings[pp] = emb
-                        self._save_entry(pp, emb)
-                    pending_paths.clear()
-                    pending_data.clear()
+                    flush()
             else:
                 if data is not None:
                     _suppress_z3_destructor_noise()
-                self._embeddings[p] = None
-                self._save_entry(p, None)
+                conn.execute("INSERT OR IGNORE INTO embeddings VALUES (?, ?)", (str(p), None))
+                conn.commit()
+                out[p] = None
 
         if pending_data:
-            for pp, emb in zip(pending_paths, self._batched_forward(pending_data, selector)):
-                self._embeddings[pp] = emb
-                self._save_entry(pp, emb)
+            flush()
 
     def embed(self, paths) -> dict[Path, torch.Tensor]:
         """GIN embedding per path; files that cannot be encoded are left out."""
         paths = set(map(Path, paths))
-        todo = sorted(paths - self._embeddings.keys())
 
-        if todo:
-            graphs: dict[Path, dict | None] = {}
-            with ProcessPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
-                futures = {pool.submit(_build_graph, (p, GRAPH_TIMEOUT)): p for p in todo}
-                for future in as_completed(futures):
-                    graphs[futures[future]] = future.result()
+        with sqlite3.connect(str(self._db_path), timeout=30) as conn:
+            placeholders = ",".join("?" * len(paths))
+            cached: dict[Path, torch.Tensor | None] = {
+                Path(path_str): (torch.load(io.BytesIO(blob), weights_only=True) if blob is not None else None)
+                for path_str, blob in conn.execute(
+                    f"SELECT path, embedding FROM embeddings WHERE path IN ({placeholders})",
+                    [str(p) for p in paths]
+                )
+            }
+            todo = sorted(paths - cached.keys())
 
-            by_logic: dict[str, list[Path]] = defaultdict(list)
-            for p in todo:
-                by_logic[self._resolve_logic(p)].append(p)
+            if todo:
+                graphs: dict[Path, dict | None] = {}
+                with ProcessPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
+                    futures = {pool.submit(_build_graph, (p, GRAPH_TIMEOUT)): p for p in todo}
+                    for future in as_completed(futures):
+                        graphs[futures[future]] = future.result()
 
-            for logic, logic_paths in by_logic.items():
-                self._embed_group(logic_paths, graphs, self._get_selector(logic))
+                by_logic: dict[str, list[Path]] = defaultdict(list)
+                for p in todo:
+                    by_logic[self._resolve_logic(p)].append(p)
 
-        return {p: self._embeddings[p] for p in paths if self._embeddings.get(p) is not None}
+                for logic, logic_paths in by_logic.items():
+                    self._embed_group(logic_paths, graphs, self._get_selector(logic), conn, cached)
+
+        return {p: cached[p] for p in paths if cached.get(p) is not None}
