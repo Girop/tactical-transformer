@@ -33,11 +33,10 @@ def _build_graph(args: tuple[Path, int]) -> dict | None:
 
 class GINEmbedder:
 
-    def __init__(self, gin_model: str = "matched", cache_dir: Path = Path("data/embedding_cache"), batch_size: int = 128):
+    def __init__(self, gin_model: str = "matched", cache: Path = Path(".cache.db"), batch_size: int = 128):
         self.gin_model = gin_model
         self.batch_size = batch_size
-        self._db_path = Path(cache_dir) / f"{gin_model}.db"
-        self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._db_path = cache
         with sqlite3.connect(str(self._db_path), timeout=30) as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("CREATE TABLE IF NOT EXISTS embeddings (path TEXT PRIMARY KEY, embedding BLOB)")

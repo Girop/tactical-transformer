@@ -23,9 +23,9 @@ log = logging.getLogger(__name__)
 
 def get_args() -> argparse.Namespace:
     arg = argparse.ArgumentParser()
+    arg.add_argument('--experiment', type=Path, required=True)
     arg.add_argument('--data', type=Path, default=Path("experiments/train/all.csv"))
     arg.add_argument('--excluded', type=Path, default=Path("data/excluded.txt"))
-    arg.add_argument('--experiment', type=Path, default=Path("experiment.json"))
     arg.add_argument('--skip-train', action="store_true")
     arg.add_argument('--z3', type=str, default="z3")
     arg.add_argument('--compile', action="store_true", help="torch.compile the model")
