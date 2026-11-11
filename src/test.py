@@ -76,14 +76,24 @@ class TestResults:
     def display(self):
         rows = [self.overall, *self.per_logic]
         w = max((len(r.logic) for r in rows), default=10) + 2
-        col_header = f"  {'':>{w}} {'Model SR':>9} {'Model P2':>9} {'Base SR':>9} {'Base P2':>9} {'Raw SR':>9} {'Raw P2':>9}  {'n':>4}"
-        header = "─" * len(col_header)
-        log.info(f"\n{header}")
-        log.info(col_header)
-        log.info(header)
+
+        sr_header = f"  {'':>{w}} {'Model SR':>9} {'Base SR':>9} {'Raw SR':>9}  {'n':>4}"
+        sep = "─" * len(sr_header)
+        log.info(f"\nSolve Rate\n{sep}")
+        log.info(sr_header)
+        log.info(sep)
         for r in rows:
-            log.info(f"  {r.logic:>{w}} {r.model_sr:>9.2f} {r.model_par2:>9.2f} {r.baseline_sr:>9.2f} {r.baseline_par2:>9.2f} {r.raw_sr:>9.2f} {r.raw_par2:>9.2f}  {r.n:>4}")
-        log.info(header)
+            log.info(f"  {r.logic:>{w}} {r.model_sr:>9.2f} {r.baseline_sr:>9.2f} {r.raw_sr:>9.2f}  {r.n:>4}")
+        log.info(sep)
+
+        p2_header = f"  {'':>{w}} {'Model P2':>9} {'Base P2':>9} {'Raw P2':>9}  {'n':>4}"
+        sep = "─" * len(p2_header)
+        log.info(f"\nPAR2\n{sep}")
+        log.info(p2_header)
+        log.info(sep)
+        for r in rows:
+            log.info(f"  {r.logic:>{w}} {r.model_par2:>9.2f} {r.baseline_par2:>9.2f} {r.raw_par2:>9.2f}  {r.n:>4}")
+        log.info(sep)
 
 
     def to_json(self, path: Path, model: ModelConfig, experiment: ExperimentConfig):

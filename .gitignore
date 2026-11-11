@@ -5,3 +5,4 @@ data/
 tokenizer/
 pyrightconfig.json
 .nvim/
+.cache.db

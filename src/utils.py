@@ -79,11 +79,11 @@ class ModelConfig:
         return cls(
             vocab_size=CATALOG.vocab_size(),
             input_dimension=GIN_DIM,
-            model_dimension=768,
+            model_dimension=512,
             max_strat_len=101,
             attention_heads=8,
             layers=12,
-            feedforward=2048,
+            feedforward=1028,
             architecture=architecture,
             **overrides,
         )
