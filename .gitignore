@@ -6,3 +6,6 @@ tokenizer/
 pyrightconfig.json
 .nvim/
 .cache.db
+presentation.tex
+presentation.pdf
+presentation-notes.md

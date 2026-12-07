@@ -1,0 +1,13 @@
+{
+    "name": "dec-15k",
+    "epochs": 12,
+    "train_size": 15000,
+    "test_size": 1500,
+    "lr": 0.0003,
+    "seed": 40,
+    "decay": 0.01,
+    "train_logics": ["QF_LIA", "QF_NIA", "QF_NRA"],
+    "test_logics": ["QF_LIA", "QF_NIA", "QF_NRA"],
+    "loss": "par2",
+    "architecture": "dec"
+}

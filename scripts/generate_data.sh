@@ -7,13 +7,19 @@
 #SBATCH --mem-per-cpu=2G
 #SBATCH --time=08:00:00
 #SBATCH --output=experiments/slurm/%x-%A_%a.out
+#SBATCH --mail-type=END,FAIL
 
 # Training-data generation for the tactic transformer (see src/generate.py).
 # Works under sbatch and locally; extra arguments are passed on to the Python script.
 #
 #   scripts/generate_data.sh prepare [args]  discover benchmarks, make blocks + task table
 #   scripts/generate_data.sh stage1  [args]  one MCTS run per array task
-#   scripts/generate_data.sh merge   [args]  all.csv, solved.csv and stats
+#   scripts/generate_data.sh baseline [args] plain z3 on one block per array task
+#   scripts/generate_data.sh merge   [args]  all.csv and stats
+#   scripts/generate_data.sh stats   [args]  per-family z3alpha (VBS) vs plain z3 table
+#   scripts/generate_data.sh crosseval-plan [args]  pick the strategy set, list pairs still to run
+#   scripts/generate_data.sh crosseval [args] run one block's missing pairs per array task
+#   scripts/generate_data.sh rerun-plan [args] list benchmark x set pairs to run again (then crosseval)
 #
 # On the cluster (submit from the repo root; Slurm needs the log directory to exist):
 #   mkdir -p experiments/slurm
@@ -26,7 +32,7 @@
 
 set -euo pipefail
 
-CMD="${1:?usage: $0 prepare|stage1|merge [args]}"
+CMD="${1:?usage: $0 prepare|stage1|baseline|merge|stats|crosseval-plan|crosseval|rerun-plan [args]}"
 shift
 
 cd "${SLURM_SUBMIT_DIR:-$(dirname "${BASH_SOURCE[0]}")/..}"   # repo root
@@ -50,8 +56,20 @@ case "${CMD}" in
     stage1)
         python src/generate.py stage1 --task-id "$(task_id)" --sims "${SIMS}" \
             --timeout "${TIMEOUT}" --workers "${WORKERS}" "$@" ;;
+    baseline)
+        python src/generate.py baseline --task-id "$(task_id)" --timeout "${TIMEOUT}" \
+            --workers "${WORKERS}" "$@" ;;
     merge)
         python src/generate.py merge "$@" ;;
+    stats)
+        python src/generate.py stats --timeout "${TIMEOUT}" "$@" ;;
+    crosseval-plan)
+        python src/generate.py crosseval-plan --timeout "${TIMEOUT}" "$@" ;;
+    rerun-plan)
+        python src/generate.py rerun-plan --timeout "${TIMEOUT}" "$@" ;;
+    crosseval)
+        python src/generate.py crosseval --task-id "$(task_id)" --timeout "${TIMEOUT}" \
+            --workers "${WORKERS}" "$@" ;;
     *)
         echo "unknown command: ${CMD}" >&2; exit 1 ;;
 esac

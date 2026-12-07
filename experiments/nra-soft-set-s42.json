@@ -1,0 +1,28 @@
+{
+    "name": "nra-soft-set-s42",
+    "epochs": 30,
+    "train_size": 7800,
+    "test_size": 2430,
+    "lr": 0.0003,
+    "warmup_steps": 200,
+    "seed": 42,
+    "decay": 0.01,
+    "train_logics": [
+        "QF_NRA"
+    ],
+    "test_logics": [
+        "QF_NRA"
+    ],
+    "loss": "soft_ce",
+    "label_selection": "canonical",
+    "select_by": "par2",
+    "architecture": "enc-dec",
+    "max_nodes": 4096,
+    "batch_size": 32,
+    "layers": 3,
+    "model_dimension": 256,
+    "feedforward": 1024,
+    "strategy_set": "data/strategy-set-nra.txt",
+    "decode": "set",
+    "soft_temperature": 0.5
+}

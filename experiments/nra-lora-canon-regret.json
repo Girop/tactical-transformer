@@ -1,0 +1,23 @@
+{
+    "name": "nra-lora-canon-regret",
+    "epochs": 15,
+    "train_size": 7800,
+    "test_size": 2430,
+    "lr": 0.0003,
+    "warmup_steps": 200,
+    "seed": 40,
+    "decay": 0.01,
+    "train_logics": [
+        "QF_NRA"
+    ],
+    "test_logics": [
+        "QF_NRA"
+    ],
+    "loss": "regret",
+    "label_selection": "canonical",
+    "select_by": "par2",
+    "architecture": "llm-lora",
+    "max_nodes": 4096,
+    "batch_size": 32,
+    "pretrained_model_name": "Qwen/Qwen2.5-0.5B"
+}

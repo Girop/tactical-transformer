@@ -1,0 +1,38 @@
+{
+  "model": "ModelConfig(vocab_size=33, input_dimension=64, model_dimension=768, max_strat_len=101, attention_heads=8, layers=12, feedforward=2048)",
+  "experiment": "ExperimentConfig(name='enc-dec-matched', epochs=12, train_size=5000, test_size=1000, lr=0.0003, seed=40, decay=0.01, train_logics=['QF_LIA', 'QF_NIA', 'QF_NRA'], test_logics=['QF_LIA', 'QF_NIA', 'QF_NRA'], loss='par2', gin_model='matched', architecture='enc-dec', label_smoothing=0.0, scheduler='cosine', warmup_steps=0)",
+  "overall": {
+    "logic": "Overall",
+    "model_sr": 0.878,
+    "baseline_sr": 0.905,
+    "model_par2": 2.9392979073524477,
+    "baseline_par2": 2.2993638870716095,
+    "n": 1000
+  },
+  "per_logic": [
+    {
+      "logic": "QF_LIA",
+      "model_sr": 0.876750700280112,
+      "baseline_sr": 0.8823529411764706,
+      "model_par2": 3.0535472805092647,
+      "baseline_par2": 2.8665059444283236,
+      "n": 714
+    },
+    {
+      "logic": "QF_NIA",
+      "model_sr": 0.9078014184397163,
+      "baseline_sr": 0.9716312056737588,
+      "model_par2": 2.235580953300422,
+      "baseline_par2": 0.7638771381783993,
+      "n": 141
+    },
+    {
+      "logic": "QF_NRA",
+      "model_sr": 0.8551724137931035,
+      "baseline_sr": 0.9517241379310345,
+      "model_par2": 3.0610223079549854,
+      "baseline_par2": 0.9998066639078075,
+      "n": 145
+    }
+  ]
+}

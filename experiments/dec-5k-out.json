@@ -1,0 +1,46 @@
+{
+  "model": "ModelConfig(vocab_size=33, input_dimension=64, model_dimension=512, max_strat_len=101, attention_heads=8, layers=12, feedforward=1028, architecture='dec', pretrained_model_name='Qwen/Qwen2.5-0.5B')",
+  "experiment": "ExperimentConfig(name='dec-5k', epochs=12, train_size=4000, test_size=400, lr=0.0003, seed=40, decay=0.001, train_logics=['QF_LIA', 'QF_NIA', 'QF_NRA'], test_logics=['QF_LIA', 'QF_NIA', 'QF_NRA'], loss='ce', gin_model='matched', architecture='dec', label_smoothing=0.1, scheduler='cosine', warmup_steps=0, pretrained_model_name='Qwen/Qwen2.5-0.5B')",
+  "overall": {
+    "logic": "Overall",
+    "model_sr": 0.845,
+    "baseline_sr": 0.8575,
+    "raw_sr": 0.845,
+    "model_par2": 3.558301750421524,
+    "baseline_par2": 3.1733576494455336,
+    "raw_par2": 3.5570354133844377,
+    "n": 400
+  },
+  "per_logic": [
+    {
+      "logic": "QF_LIA",
+      "model_sr": 0.840531561461794,
+      "baseline_sr": 0.8338870431893688,
+      "raw_sr": 0.840531561461794,
+      "model_par2": 3.7107018600666644,
+      "baseline_par2": 3.7150661683953876,
+      "raw_par2": 3.7087049927822378,
+      "n": 301
+    },
+    {
+      "logic": "QF_NIA",
+      "model_sr": 0.851063829787234,
+      "baseline_sr": 0.9148936170212766,
+      "raw_sr": 0.851063829787234,
+      "model_par2": 3.374880034872826,
+      "baseline_par2": 1.8220051958205852,
+      "raw_par2": 3.377191021087322,
+      "n": 47
+    },
+    {
+      "logic": "QF_NRA",
+      "model_sr": 0.8653846153846154,
+      "baseline_sr": 0.9423076923076923,
+      "raw_sr": 0.8653846153846154,
+      "model_par2": 2.841924589413863,
+      "baseline_par2": 1.259113440146813,
+      "raw_par2": 2.8416535487541785,
+      "n": 52
+    }
+  ]
+}
